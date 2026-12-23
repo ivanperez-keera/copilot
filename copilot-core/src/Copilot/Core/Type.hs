@@ -27,6 +27,7 @@ module Copilot.Core.Type
     , SimpleType (..)
 
     , typeSize
+    , typeSizeD
     , typeLength
     , dyntypeLength
 
@@ -203,6 +204,9 @@ dyntypeLength _ = fromIntegral $ natVal (Proxy :: Proxy n)
 typeSize :: forall n t . KnownNat n => Type (Array n t) -> Int
 typeSize ty@(Array ty'@(Array _)) = typeLength ty * typeSize ty'
 typeSize ty@(Array _            ) = typeLength ty
+
+typeSizeD :: forall n t . KnownNat n => Type (DynArray' n t) -> Int
+typeSizeD = dyntypeLength
 
 instance TestEquality Type where
   testEquality Bool   Bool   = Just DE.Refl
