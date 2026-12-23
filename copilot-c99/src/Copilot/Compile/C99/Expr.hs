@@ -15,7 +15,7 @@ import qualified Language.C99.Simple as C
 -- Internal imports: Copilot
 import Copilot.Core ( Array, Expr (..), Field (..), Op1 (..), Op2 (..),
                       Op3 (..), Type (..), Value (..), accessorName,
-                      arrayElems, toValues, typeLength, typeSize )
+                      arrayElems, toValues, typeLength, typeSize, typeSizeD )
 
 import Copilot.Core.Type (dynArrayElems)
 
@@ -81,6 +81,13 @@ transExpr (Op2 (UpdateField ty1@(Struct _) ty2 f) e1 e2) = do
 
   -- Update field f with given value e2.
   let updateStmt = case ty2 of
+        DynArray d -> C.Expr $ memcpy dest e2' size
+          where
+            dest = C.Dot (C.Ident varName) (accessorName f)
+            size = C.LitInt
+                       (fromIntegral $ typeSizeD ty2)
+                       C..* C.SizeOfType (C.TypeName (tyElemName ty2))
+
         Array _ -> C.Expr $ memcpy dest e2' size
           where
             dest = C.Dot (C.Ident varName) (accessorName f)

@@ -33,7 +33,7 @@ import qualified Language.C99.Simple as C
 
 -- Internal imports: Copilot
 import Copilot.Core ( Expr (..), Id, Stream (..), Struct (..), Trigger (..),
-                      Type (..), UExpr (..), Value (..), fieldName, typeSize )
+                      Type (..), UExpr (..), Value (..), fieldName, typeSize, typeSizeD )
 
 -- Internal imports
 import Copilot.Compile.C99.Error          ( impossible )
@@ -116,7 +116,9 @@ mkAccessDecln sId ty xs =
     buffLength = C.Cast sizeT $ C.LitInt $ fromIntegral $ length xs
     sizeT      = C.TypeName $ C.TypeSpec $ C.TypedefName "size_t"
     params     = [C.Param (C.TypeSpec $ C.TypedefName "size_t") "x"]
-    index      = (C.Ident (indexName sId) C..+ C.Ident "x") C..% buffLength
+    index      = (C.Cond (((C.Ident (indexName sId) C..+ C.Ident "x") C..% buffLength) C..<= buffLength)
+                         (((C.Ident (indexName sId) C..+ C.Ident "x") C..% buffLength))
+                         (C.LitInt 0))
     expr       = C.Index (C.Ident (streamName sId)) index
 
 -- * Stream generators
@@ -158,6 +160,30 @@ mkGenFunArray name nameArg expr ty@(Array _) =
     copyStmt = C.Expr $ memcpy (C.Ident nameArg) cExpr size
     size     = C.LitInt (fromIntegral $ typeSize ty)
                  C..* C.SizeOfType (C.TypeName $ tyElemName ty)
+mkGenFunArray name nameArg expr ty@(DynArray _) =
+    C.FunDef static funType name [ outputParam ] varDecls stmts
+  where
+    static  = Just C.Static
+    funType = C.TypeSpec C.Void
+
+    -- The output value is an array
+    outputParam = C.Param cArrayType nameArg
+    cArrayType  = transType ty
+
+    -- Statements to execute as part of the generator. They include statements
+    -- related to calculating the values of intermediate expressions, and
+    -- statements related to copying the final value to the destination array.
+    stmts = stmts' ++ [ copyStmt ]
+
+    -- Output value, variable declarations needed, and other statements that
+    -- must be executed to calculate intermediate values.
+    (cExpr, state')       = runState (transExpr expr) (0, mempty, mempty)
+    (_, varDecls, stmts') = state'
+
+    -- Copy expression to output argument.
+    copyStmt = C.Expr $ memcpy (C.Ident nameArg) cExpr size
+    size     = C.LitInt (fromIntegral $ typeSizeD ty)
+                 C..* C.SizeOfType (C.TypeName $ tyElemName ty)
 
 mkGenFunArray _name _nameArg _expr _ty =
   impossible "mkGenFunArray" "copilot-c99"
@@ -192,6 +218,8 @@ mkStep cSettings streams triggers exts =
     updateVar :: C.Ident -> C.Ident -> Type a -> C.Expr
     updateVar varName genName (Array _) =
       C.Funcall (C.Ident genName) [C.Ident varName]
+    updateVar varName genName (DynArray _) =
+      C.Funcall (C.Ident genName) [C.Ident varName]
     updateVar varName genName _ =
       C.AssignOp C.Assign (C.Ident varName) (C.Funcall (C.Ident genName) [])
 
@@ -210,6 +238,12 @@ mkStep cSettings streams triggers exts =
                 dest = C.Index buffVar indexVar
                 size = C.LitInt
                            (fromIntegral $ typeSize ty)
+                           C..* C.SizeOfType (C.TypeName (tyElemName ty))
+            DynArray _ -> C.Expr $ memcpy dest (C.Ident tmpVar) size
+              where
+                dest = C.Index buffVar indexVar
+                size = C.LitInt
+                           (fromIntegral $ typeSizeD ty)
                            C..* C.SizeOfType (C.TypeName (tyElemName ty))
             _       -> C.Expr $
                            C.Index buffVar indexVar C..= C.Ident tmpVar
@@ -344,4 +378,5 @@ memcpy dest src size = C.Funcall (C.Ident "memcpy") [dest, src, size]
 tyElemName :: Type a -> C.Type
 tyElemName ty = case ty of
   Array ty' -> tyElemName ty'
+  DynArray ty' -> tyElemName ty'
   _         -> transType ty

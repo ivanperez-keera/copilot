@@ -172,6 +172,8 @@ compileC cSettings spec = C.TransUnit declns funs
         exprGen :: C.Ident -> C.Ident -> Expr a -> Type a -> C.FunDef
         exprGen funName outputArrName expr ty@(Array _) =
           mkGenFunArray funName outputArrName expr ty
+        exprGen funName outputArrName expr ty@(DynArray _) =
+          mkGenFunArray funName outputArrName expr ty
         exprGen funName _ expr ty =
           mkGenFun funName expr ty
 
