@@ -25,7 +25,7 @@ import Copilot.Core ( Expr (..), Spec (..), Stream (..), Struct (..),
 
 -- Internal imports
 import Copilot.Compile.C99.CodeGen        ( mkAccessDecln, mkBuffDecln,
-                                            mkExtCpyDecln, mkExtDecln,
+                                            mkExtDecln,
                                             mkGenFun, mkGenFunArray,
                                             mkIndexDecln, mkStep,
                                             mkStructDecln, mkStructForwDecln )
@@ -118,20 +118,14 @@ compile = compileWith mkDefaultCSettings
 compileC :: CSettings -> Spec -> C.TransUnit
 compileC cSettings spec = C.TransUnit declns funs
   where
-    declns =  mkExts exts
-           ++ mkGlobals streams
+    declns = mkGlobals streams
 
     funs =  mkGenFuns streams uniqueTriggers
-         ++ [mkStep cSettings streams uniqueTriggers exts]
+         ++ [mkStep cSettings streams uniqueTriggers]
 
     streams        = specStreams spec
     triggers       = specTriggers spec
     uniqueTriggers = mkUniqueTriggers triggers
-    exts           = gatherExts streams triggers
-
-    -- Make declarations for copies of external variables.
-    mkExts :: [External] -> [C.Decln]
-    mkExts = map mkExtCpyDecln
 
     -- Make buffer and index declarations for streams.
     mkGlobals :: [Stream] -> [C.Decln]

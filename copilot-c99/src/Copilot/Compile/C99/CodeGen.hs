@@ -4,8 +4,7 @@
 module Copilot.Compile.C99.CodeGen
     (
       -- * Externs
-      mkExtCpyDecln
-    , mkExtDecln
+      mkExtDecln
 
       -- * Type declarations
     , mkStructDecln
@@ -52,16 +51,9 @@ import Copilot.Compile.C99.Representation ( UniqueTrigger (..) )
 
 -- | Make a extern declaration of a variable.
 mkExtDecln :: External -> C.Decln
-mkExtDecln (External name _ ty) = decln
+mkExtDecln (External name ty) = decln
   where
     decln = C.VarDecln (Just C.Extern) cTy name Nothing
-    cTy   = transType ty
-
--- | Make a declaration for a copy of an external variable.
-mkExtCpyDecln :: External -> C.Decln
-mkExtCpyDecln (External _name cpyName ty) = decln
-  where
-    decln = C.VarDecln (Just C.Static) cTy cpyName Nothing
     cTy   = transType ty
 
 -- * Type declarations
@@ -191,8 +183,8 @@ mkGenFunArray _name _nameArg _expr _ty =
 -- * Monitor processing
 
 -- | Define the step function that updates all streams.
-mkStep :: CSettings -> [Stream] -> [UniqueTrigger] -> [External] -> C.FunDef
-mkStep cSettings streams triggers exts =
+mkStep :: CSettings -> [Stream] -> [UniqueTrigger] -> C.FunDef
+mkStep cSettings streams triggers =
     C.FunDef Nothing void (cSettingsStepFunctionName cSettings) [] declns stmts
   where
     void = C.TypeSpec C.Void
@@ -200,8 +192,7 @@ mkStep cSettings streams triggers exts =
     declns =  streamDeclns
            ++ concat triggerDeclns
 
-    stmts  =  map mkExCopy exts
-           ++ triggerStmts
+    stmts  =  triggerStmts
            ++ tmpAssigns
            ++ bufferUpdates
            ++ indexUpdates
@@ -261,18 +252,6 @@ mkStep cSettings streams triggers exts =
           buffVar  = C.Ident $ streamName sId
           indexVar = C.Ident $ indexName sId
           cTy      = transType ty
-
-    -- Make code that copies an external variable to its local one.
-    mkExCopy :: External -> C.Stmt
-    mkExCopy (External name cpyName ty) = C.Expr $ case ty of
-      Array _ -> memcpy exVar locVar size
-        where
-          exVar  = C.Ident cpyName
-          locVar = C.Ident name
-          size   = C.LitInt (fromIntegral $ typeSize ty)
-                     C..* C.SizeOfType (C.TypeName (tyElemName ty))
-
-      _       -> C.Ident cpyName C..= C.Ident name
 
     -- Make if-statement to check the guard, call the handler if necessary.
     -- This returns two things:

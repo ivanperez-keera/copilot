@@ -2,7 +2,6 @@
 module Copilot.Compile.C99.Name
     ( argNames
     , argTempNames
-    , exCpyName
     , generatorName
     , generatorOutputArgName
     , guardName
@@ -26,10 +25,6 @@ indexName sId = streamName sId ++ "_idx"
 -- | Turn a stream id into the name of its accessor function
 streamAccessorName :: Id -> String
 streamAccessorName sId = streamName sId ++ "_get"
-
--- | Add a postfix for copies of external variables the name.
-exCpyName :: String -> String
-exCpyName name = name ++ "_cpy"
 
 -- | Turn stream id into name of its generator function.
 generatorName :: Id -> String

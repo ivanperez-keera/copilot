@@ -21,7 +21,7 @@ import Copilot.Core.Type (dynArrayElems)
 
 -- Internal imports
 import Copilot.Compile.C99.Error ( impossible, errorEmptyStruct, errorZeroLengthArray )
-import Copilot.Compile.C99.Name  ( exCpyName, streamAccessorName )
+import Copilot.Compile.C99.Name  ( streamAccessorName )
 import Copilot.Compile.C99.Type  ( transLocalVarDeclType, transType,
                                    transTypeName )
 
@@ -48,7 +48,7 @@ transExpr (Drop _ amount sId) = do
       index     = C.LitInt (fromIntegral amount)
   return $ funCall accessVar [index]
 
-transExpr (ExternVar _ name _) = return $ C.Ident (exCpyName name)
+transExpr (ExternVar _ name _) = return $ C.Ident name
 
 transExpr (Label _ _ e) = transExpr e -- ignore label
 

@@ -15,13 +15,11 @@ import Data.List  (unionBy)
 import Copilot.Core ( Expr (..), Stream (..), Trigger (..), Type, UExpr (..) )
 
 -- Internal imports
-import Copilot.Compile.C99.Name ( exCpyName )
 
 -- | Representation of external variables.
 data External = forall a. External
-  { extName    :: String
-  , extCpyName :: String
-  , extType    :: Type a
+  { extName :: String
+  , extType :: Type a
   }
 
 -- | Collect all external variables from the streams and triggers.
@@ -48,7 +46,7 @@ gatherExts streams triggers = streamsExts `extUnion` triggersExts
 
     exprExts :: Expr a -> [External]
     exprExts (Local _ _ _ e1 e2)   = exprExts e1 `extUnion` exprExts e2
-    exprExts (ExternVar ty name _) = [External name (exCpyName name) ty]
+    exprExts (ExternVar ty name _) = [External name ty]
     exprExts (Op1 _ e)             = exprExts e
     exprExts (Op2 _ e1 e2)         = exprExts e1 `extUnion` exprExts e2
     exprExts (Op3 _ e1 e2 e3)      = exprExts e1 `extUnion` exprExts e2
